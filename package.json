@@ -1,0 +1,20 @@
+{
+  "name": "aquaculture-telemetry-dashboard",
+  "version": "1.0.0",
+  "description": "Responsive Water Quality & Aquaculture Web Dashboard with Web Serial API telemetry gating and derived pH / DO estimation.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "aquaculture",
+    "water-quality",
+    "web-serial",
+    "esp32",
+    "arduino",
+    "telemetry"
+  ],
+  "license": "MIT"
+}

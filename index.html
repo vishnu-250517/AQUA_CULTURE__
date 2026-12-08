@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AquaPulse — Water Quality & Aquaculture USB Telemetry</title>
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Top Control & Status Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+            </svg>
+          </div>
+          <div>
+            <h1>AquaPulse Telemetry</h1>
+            <p class="subtitle">USB-Gated Water Quality &amp; Aquaculture Monitor</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div
+            id="usbStatusBadge"
+            class="status-badge status-disconnected"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="status-dot"></span>
+            <span id="usbStatusText">USB Disconnected — Insert &amp; Connect USB Device</span>
+          </div>
+
+          <div class="control-group">
+            <label for="baudRateSelect" class="sr-only">Baud Rate</label>
+            <select id="baudRateSelect" class="select-input" title="Serial Baud Rate">
+              <option value="9600">9600 baud</option>
+              <option value="19200">19200 baud</option>
+              <option value="38400">38400 baud</option>
+              <option value="57600">57600 baud</option>
+              <option value="115200" selected>115200 baud</option>
+              <option value="230400">230400 baud</option>
+            </select>
+
+            <button id="connectBtn" type="button" class="btn btn-primary">
+              Connect USB
+            </button>
+          </div>
+
+          <div class="packet-meta">
+            <span class="meta-label">Last Packet</span>
+            <span id="lastPacketTime" class="meta-value">--</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Web Serial Unavailable / Error Alert Banner -->
+      <div id="serialBanner" class="banner banner-warning hidden" role="alert">
+        <div class="banner-content">
+          <strong id="serialBannerTitle">Web Serial API Unavailable</strong>
+          <p id="serialBannerBody">
+            This browser or origin does not expose <code>navigator.serial</code>. Open this dashboard
+            in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> over
+            <code>http://localhost</code> or <code>https://</code>, or route your microcontroller
+            through a local serial-to-WebSocket bridge.
+          </p>
+        </div>
+        <button id="dismissBannerBtn" type="button" class="btn btn-ghost btn-sm">Dismiss</button>
+      </div>
+
+      <!-- Primary 4-Card Metric Grid -->
+      <main class="dashboard-main">
+        <section class="metrics-grid" aria-label="Water quality metrics">
+          <!-- Card 1: Temperature -->
+          <article class="metric-card" data-metric="temp">
+            <div class="card-header">
+              <div>
+                <span class="source-tag source-measured">Measured · USB</span>
+                <h2>Temperature</h2>
+              </div>
+              <span id="tempStatus" class="range-pill range-idle">Idle</span>
+            </div>
+            <div class="card-value-row">
+              <span id="tempValue" class="metric-value">--</span>
+              <span class="metric-unit">°C</span>
+            </div>
+            <div class="card-footer">
+              <span>Ideal: 22–30 °C</span>
+              <span id="tempSubnote" class="subnote">Waiting for USB</span>
+            </div>
+          </article>
+
+          <!-- Card 2: TDS -->
+          <article class="metric-card" data-metric="tds">
+            <div class="card-header">
+              <div>
+                <span class="source-tag source-measured">Measured · USB</span>
+                <h2>Total Dissolved Solids</h2>
+              </div>
+              <span id="tdsStatus" class="range-pill range-idle">Idle</span>
+            </div>
+            <div class="card-value-row">
+              <span id="tdsValue" class="metric-value">--</span>
+              <span class="metric-unit">ppm</span>
+            </div>
+            <div class="card-footer">
+              <span>Ideal: 150–500 ppm</span>
+              <span id="tdsSubnote" class="subnote">Waiting for USB</span>
+            </div>
+          </article>
+
+          <!-- Card 3: Estimated pH -->
+          <article class="metric-card metric-derived" data-metric="ph">
+            <div class="card-header">
+              <div>
+                <span class="source-tag source-derived">Estimated · Derived from Temp &amp; TDS</span>
+                <h2>Estimated pH</h2>
+              </div>
+              <span id="phStatus" class="range-pill range-idle">Idle</span>
+            </div>
+            <div class="card-value-row">
+              <span id="phValue" class="metric-value">--</span>
+              <span class="metric-unit">pH</span>
+            </div>
+            <div class="card-footer">
+              <span>Ideal: 6.5–8.5 pH</span>
+              <span id="phSubnote" class="subnote">Offset: +0.00</span>
+            </div>
+          </article>
+
+          <!-- Card 4: Estimated DO -->
+          <article class="metric-card metric-derived" data-metric="do">
+            <div class="card-header">
+              <div>
+                <span class="source-tag source-derived">Estimated · Derived from Temp &amp; TDS</span>
+                <h2>Dissolved Oxygen (DO)</h2>
+              </div>
+              <span id="doStatus" class="range-pill range-idle">Idle</span>
+            </div>
+            <div class="card-value-row">
+              <span id="doValue" class="metric-value">--</span>
+              <span class="metric-unit">mg/L</span>
+            </div>
+            <div class="card-footer">
+              <span>Ideal: ≥ 5.0 mg/L</span>
+              <span id="doSubnote" class="subnote">Sat: -- mg/L</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Real-Time Multi-Series Trend Chart -->
+        <section class="panel chart-panel" aria-label="Real-time telemetry trend chart">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h3>Real-Time Multi-Series Trend</h3>
+              <span id="chartStateBadge" class="chart-state-pill paused">
+                Paused (USB Disconnected)
+              </span>
+            </div>
+            <div class="chart-actions">
+              <div id="chartLegend" class="chart-legend" role="group" aria-label="Toggle chart series"></div>
+              <button id="clearChartBtn" type="button" class="btn btn-ghost btn-sm">
+                Clear Chart
+              </button>
+            </div>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="trendCanvas" aria-label="Water quality trend chart"></canvas>
+          </div>
+          <p class="chart-footnote">
+            Normalized 0–100% range per metric for unified readability; hover over the chart for
+            exact °C, ppm, pH, and mg/L values.
+          </p>
+        </section>
+
+        <!-- Compact Raw Serial Log & Calibration Drawer -->
+        <section class="panel drawer-panel" aria-label="Serial log and calibration drawer">
+          <div class="drawer-header">
+            <div class="drawer-tabs" role="tablist">
+              <button
+                type="button"
+                class="tab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-tab="log"
+              >
+                Raw Serial Log <span id="packetCounterBadge" class="count-pill">0</span>
+              </button>
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="calibration"
+              >
+                Calibration &amp; Constants
+              </button>
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="setup"
+              >
+                USB &amp; Hardware Setup
+              </button>
+            </div>
+
+            <button
+              id="toggleDrawerBtn"
+              type="button"
+              class="btn btn-ghost btn-sm"
+              aria-expanded="true"
+            >
+              Collapse
+            </button>
+          </div>
+
+          <div id="drawerBody" class="drawer-body">
+            <!-- Tab 1: Raw Serial Log -->
+            <div id="tab-log" class="tab-pane active" role="tabpanel">
+              <div class="log-toolbar">
+                <label class="checkbox-label">
+                  <input id="autoScrollLog" type="checkbox" checked />
+                  Auto-scroll
+                </label>
+                <span class="log-hint">
+                  Accepts <code>temp:28.4,tds:340</code>, <code>{"temp":28.4,"tds":340}</code>, or <code>28.4,340</code>
+                </span>
+                <button id="clearLogBtn" type="button" class="btn btn-ghost btn-sm">
+                  Clear Log
+                </button>
+              </div>
+              <pre id="serialLogOutput" class="serial-log" aria-live="off">[SYSTEM] Idle. Waiting for USB serial device connection...</pre>
+            </div>
+
+            <!-- Tab 2: Calibration & Constants -->
+            <div id="tab-calibration" class="tab-pane" role="tabpanel">
+              <div class="calibration-header">
+                <p>
+                  Tune empirical constants in <code>calculateDerivedWaterMetrics(tempC, tdsPpm)</code>.
+                  Changes apply immediately to incoming telemetry and persist locally in your browser.
+                </p>
+                <button id="resetCalibrationBtn" type="button" class="btn btn-ghost btn-sm">
+                  Reset Defaults
+                </button>
+              </div>
+              <form id="calibrationForm" class="calibration-grid">
+                <label class="field">
+                  <span>pH Baseline (at ref Temp/TDS)</span>
+                  <input type="number" step="0.01" name="phBase" />
+                </label>
+                <label class="field">
+                  <span>pH Temp Coefficient (/°C)</span>
+                  <input type="number" step="0.001" name="phTempCoeff" />
+                </label>
+                <label class="field">
+                  <span>pH TDS Coefficient (/ppm)</span>
+                  <input type="number" step="0.0001" name="phTdsCoeff" />
+                </label>
+                <label class="field">
+                  <span>Manual pH Offset (pH)</span>
+                  <input type="number" step="0.01" name="phOffset" />
+                </label>
+                <label class="field">
+                  <span>DO Saturation Ratio (0.1–1.2)</span>
+                  <input type="number" step="0.01" min="0.1" max="1.2" name="doSaturationFraction" />
+                </label>
+                <label class="field">
+                  <span>DO Salinity Slope (/1000 ppm)</span>
+                  <input type="number" step="0.0005" min="0" max="0.05" name="doTdsSalinitySlope" />
+                </label>
+                <label class="field">
+                  <span>Manual DO Offset (mg/L)</span>
+                  <input type="number" step="0.05" name="doOffsetMgL" />
+                </label>
+              </form>
+            </div>
+
+            <!-- Tab 3: USB & Hardware Setup -->
+            <div id="tab-setup" class="tab-pane" role="tabpanel">
+              <div class="setup-grid">
+                <div class="setup-card">
+                  <h4>1. Browser &amp; Origin Requirements</h4>
+                  <ul>
+                    <li>Use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> (Desktop).</li>
+                    <li>Serve over <code>http://localhost</code> or <code>https://</code> (Web Serial is blocked on <code>file://</code>).</li>
+                    <li>Close Arduino IDE Serial Monitor before clicking <strong>Connect USB</strong> (only one app can hold the COM port).</li>
+                  </ul>
+                </div>
+                <div class="setup-card">
+                  <h4>2. Microcontroller Serial Output</h4>
+                  <pre class="code-snippet">Serial.begin(115200);
+// Option A: Key-value line
+Serial.printf("temp:%.2f,tds:%.0f\n", tempC, tdsPpm);
+// Option B: JSON line
+Serial.printf("{\"temp\":%.2f,\"tds\":%.0f}\n", tempC, tdsPpm);</pre>
+                </div>
+                <div class="setup-card">
+                  <h4>3. Local Serial Bridge Fallback</h4>
+                  <p>
+                    If using Firefox/Safari or a non-Web-Serial tablet, run a tiny Node
+                    <code>serialport</code> + WebSocket bridge locally to forward COM lines, or switch
+                    to Chrome/Edge for zero-install direct USB access.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
